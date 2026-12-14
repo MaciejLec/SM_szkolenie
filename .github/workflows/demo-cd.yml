@@ -1,0 +1,116 @@
+name: Demo CI/CD (symulacja)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  lint:
+    name: Lint i formatowanie
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Sprawdzanie stylu kodu
+        run: |
+          echo "Sprawdzam 42 pliki..."
+          sleep 5
+          echo "OK: 0 błędów, 0 ostrzeżeń"
+
+  unit:
+    name: Testy jednostkowe (${{ matrix.modul }})
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        modul: [platnosci, wnioski, raporty]
+    steps:
+      - name: Uruchom testy
+        run: |
+          echo "::group::Testy modułu ${{ matrix.modul }}"
+          for i in 1 2 3 4 5 6; do echo "test_$i ... OK"; sleep 1; done
+          echo "::endgroup::"
+          echo "::notice title=Moduł ${{ matrix.modul }}::6/6 testów zaliczonych"
+
+  security:
+    name: Skan bezpieczeństwa
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skan zależności
+        run: |
+          echo "Analizuję 128 zależności..."
+          sleep 8
+          echo "::warning title=Skan bezpieczeństwa::1 zależność do aktualizacji (niskie ryzyko)"
+
+  build:
+    name: Build
+    needs: [unit, security]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Budowanie paczki
+        run: |
+          mkdir dist
+          echo "Wersja ${GITHUB_SHA::7}, zbudowano $(date -u)" > dist/wersja.txt
+          sleep 5
+          echo "Paczka gotowa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paczka
+          path: dist
+
+  integration:
+    name: Testy integracyjne
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Testy end-to-end
+        run: |
+          for s in logowanie wniosek platnosc raport; do echo "scenariusz: $s ... OK"; sleep 2; done
+
+  staging:
+    name: Wdrożenie na staging
+    needs: integration
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://example.com/staging
+    steps:
+      - run: |
+          echo "Wdrażam na staging..."
+          sleep 6
+          echo "Staging gotowy"
+
+  produkcja:
+    name: Wdrożenie na produkcję
+    needs: staging
+    runs-on: ubuntu-latest
+    environment:
+      name: produkcja
+      url: https://example.com
+    steps:
+      - run: |
+          echo "Zatwierdzone. Wdrażam na produkcję..."
+          sleep 8
+          echo "Produkcja zaktualizowana"
+
+  smoke:
+    name: Smoke testy i podsumowanie
+    needs: produkcja
+    runs-on: ubuntu-latest
+    steps:
+      - name: Smoke testy
+        run: |
+          for e in /health /api/status /login; do echo "GET $e ... 200 OK"; sleep 1; done
+      - name: Podsumowanie
+        run: |
+          {
+            echo "## Wydanie ${GITHUB_SHA::7} zakończone"
+            echo "| Etap | Wynik |"
+            echo "| --- | --- |"
+            echo "| Lint | OK |"
+            echo "| Testy jednostkowe | 18/18 |"
+            echo "| Skan bezpieczeństwa | 1 ostrzeżenie (niskie) |"
+            echo "| Testy integracyjne | 4/4 scenariusze |"
+            echo "| Staging | wdrożony |"
+            echo "| Produkcja | wdrożona po zatwierdzeniu |"
+          } >> "$GITHUB_STEP_SUMMARY"
