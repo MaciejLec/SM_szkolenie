@@ -51,7 +51,7 @@ jobs:
         run: |
           mkdir dist
           echo "Wersja ${GITHUB_SHA::7}, zbudowano $(date -u)" > dist/wersja.txt
-          sleep 5
+          sleep 1
           echo "Paczka gotowa"
       - uses: actions/upload-artifact@v4
         with:
@@ -100,7 +100,7 @@ jobs:
     steps:
       - name: Smoke testy
         run: |
-          for e in /health /api/status /login; do echo "GET $e ... 200 OK"; sleep 1; done
+          for e in /health /api/status /login; do echo "GET $e ... 200 OK"; done
       - name: Podsumowanie
         run: |
           {
