@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        modul: [platnosci, wnioski, raporty]
+        modul: [platnosci, wnioski, raporty, DruzynaSm]
     steps:
       - name: Uruchom testy
         run: |
