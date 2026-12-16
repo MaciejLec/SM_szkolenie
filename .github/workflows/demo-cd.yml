@@ -1,12 +1,26 @@
 name: Demo CI/CD (symulacja)
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 jobs:
+
+  # 1. RĘCZNE ZATWIERDZENIE
+  approval:
+    name: "🔒 Oczekiwanie na zatwierdzenie"
+    runs-on: ubuntu-latest
+    environment:
+      name: start-approval
+    steps:
+      - name: Potwierdzenie rozpoczęcia
+        run: echo "✅ Workflow zatwierdzony. Rozpoczynam CI/CD."
+
+  # 2. LINT
   lint:
     name: Lint i formatowanie
+    needs: approval
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -16,6 +30,7 @@ jobs:
           sleep 5
           echo "OK: 0 błędów, 0 ostrzeżeń"
 
+  # 3. TESTY JEDNOSTKOWE
   unit:
     name: Testy jednostkowe (${{ matrix.modul }})
     needs: lint
@@ -27,10 +42,14 @@ jobs:
       - name: Uruchom testy
         run: |
           echo "::group::Testy modułu ${{ matrix.modul }}"
-          for i in 1 2 3 4 5 6; do echo "test_$i ... OK"; sleep 1; done
+          for i in 1 2 3 4 5 6; do
+            echo "test_$i ... OK"
+            sleep 1
+          done
           echo "::endgroup::"
           echo "::notice title=Moduł ${{ matrix.modul }}::6/6 testów zaliczonych"
 
+  # 4. SECURITY
   security:
     name: Skan bezpieczeństwa
     needs: lint
@@ -42,6 +61,7 @@ jobs:
           sleep 8
           echo "::warning title=Skan bezpieczeństwa::1 zależność do aktualizacji (niskie ryzyko)"
 
+  # 5. BUILD
   build:
     name: Build
     needs: [unit, security]
@@ -53,11 +73,13 @@ jobs:
           echo "Wersja ${GITHUB_SHA::7}, zbudowano $(date -u)" > dist/wersja.txt
           sleep 1
           echo "Paczka gotowa"
+
       - uses: actions/upload-artifact@v4
         with:
           name: paczka
           path: dist
 
+  # 6. INTEGRATION
   integration:
     name: Testy integracyjne
     needs: build
@@ -65,8 +87,12 @@ jobs:
     steps:
       - name: Testy end-to-end
         run: |
-          for s in logowanie wniosek platnosc raport; do echo "scenariusz: $s ... OK"; sleep 2; done
+          for s in logowanie wniosek platnosc raport; do
+            echo "scenariusz: $s ... OK"
+            sleep 2
+          done
 
+  # 7. STAGING
   staging:
     name: Wdrożenie na staging
     needs: integration
@@ -80,6 +106,7 @@ jobs:
           sleep 6
           echo "Staging gotowy"
 
+  # 8. PRODUKCJA
   produkcja:
     name: Wdrożenie na produkcję
     needs: staging
@@ -93,6 +120,7 @@ jobs:
           sleep 8
           echo "Produkcja zaktualizowana"
 
+  # 9. SMOKE TESTY
   smoke:
     name: Smoke testy i podsumowanie
     needs: produkcja
@@ -100,7 +128,10 @@ jobs:
     steps:
       - name: Smoke testy
         run: |
-          for e in /health /api/status /login; do echo "GET $e ... 200 OK"; done
+          for e in /health /api/status /login; do
+            echo "GET $e ... 200 OK"
+          done
+
       - name: Podsumowanie
         run: |
           {
@@ -108,9 +139,9 @@ jobs:
             echo "| Etap | Wynik |"
             echo "| --- | --- |"
             echo "| Lint | OK |"
-            echo "| Testy jednostkowe | 18/18 |"
+            echo "| Testy jednostkowe | 24/24 |"
             echo "| Skan bezpieczeństwa | 1 ostrzeżenie (niskie) |"
             echo "| Testy integracyjne | 4/4 scenariusze |"
             echo "| Staging | wdrożony |"
-            echo "| Produkcja | wdrożona po zatwierdzeniu |"
+            echo "| Produkcja | wdrożona |"
           } >> "$GITHUB_STEP_SUMMARY"
